@@ -4,6 +4,8 @@
  * Copyright (c) 2006 CodeSourcery.
  * Written by Paul Brook
  *
+ * Copyright (C) 2025 Nokia
+ *
  * This code is licensed under the LGPL.
  *
  */
@@ -35,6 +37,20 @@ typedef enum {
  */
 void armv7m_load_kernel(ARMCPU *cpu, const char *kernel_filename,
                         hwaddr mem_base, int mem_size);
+
+#ifdef TSS
+struct TSSBootParams {    
+    hwaddr kernel_entry_ptr_addr; // address where kernel entry address
+                                  // can be found when loading
+                                  // kernel directly to RAM memory
+                                  // If 0 then functionality is not
+                                  // in use.
+    hwaddr image_low_addr;
+    hwaddr kernel_size;
+    hwaddr kernel_entry;
+    arm_endianness endianness;
+};
+#endif
 
 /* arm_boot.c */
 struct arm_boot_info {
@@ -132,6 +148,9 @@ struct arm_boot_info {
     bool secure_board_setup;
 
     arm_endianness endianness;
+#ifdef TSS
+    struct TSSBootParams tss_boot_params;
+#endif
 };
 
 /**

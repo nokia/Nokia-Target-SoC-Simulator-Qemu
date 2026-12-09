@@ -4,6 +4,8 @@
  * Copyright (c) 2006-2007 CodeSourcery.
  * Written by Paul Brook
  *
+ * Copyright (C) 2025 Nokia
+ *
  * This code is licensed under the GPL.
  */
 
@@ -26,6 +28,9 @@
 #include "qemu/config-file.h"
 #include "qemu/option.h"
 #include "qemu/units.h"
+#ifdef TSS
+#include "tss-log.h"
+#endif
 
 /* Kernel boot protocol is specified in the kernel docs
  * Documentation/arm/Booting and Documentation/arm64/booting.txt
@@ -695,7 +700,30 @@ static void do_cpu_reset(void *opaque)
             int i;
             /* Jump to the entry point.  */
             uint64_t entry = info->entry;
+#ifdef TSS
+            hwaddr tss_entry = 0x0;
+            if(info->tss_boot_params.kernel_entry_ptr_addr) {
+                tss_log_qemu(TSS_LOG_DEBUG, "CPU: %d Reading kernel entry address (64bit) from: 0x%lx\n", cs->cpu_index, info->tss_boot_params.kernel_entry_ptr_addr);
+                // here we read actual entry address from address in tss_memory_boot
+                cpu_physical_memory_rw(info->tss_boot_params.kernel_entry_ptr_addr, &tss_entry, 8, 0);
 
+                tss_log_qemu(TSS_LOG_DEBUG, "Kernel entry address: 0x%lx\n", tss_entry);
+                if(cs->cpu_index == 0) {
+                    if(!tss_entry) {
+                        tss_log_qemu(TSS_LOG_INFO, "Waiting for kernel loading and entry address to 0x%lx\n", info->tss_boot_params.kernel_entry_ptr_addr);
+                    } else {
+                        tss_log_qemu(TSS_LOG_INFO, "Booting kernel, entry address 0x%lx\n", tss_entry);
+                    }
+                }
+            }
+            if(tss_entry) {
+                entry = tss_entry;
+                tss_log_qemu(TSS_LOG_DEBUG, "Booting TSS_ENTRY: 0x%lx\n", entry);
+            }
+            else {
+                tss_log_qemu(TSS_LOG_DEBUG, "Booting normal entry: 0x%lx\n", entry);
+            }
+#endif
             switch (info->endianness) {
             case ARM_ENDIANNESS_LE:
                 env->cp15.sctlr_el[1] &= ~SCTLR_E0E;
@@ -954,10 +982,38 @@ static void arm_setup_direct_kernel_boot(ARMCPU *cpu,
         }
         elf_machine = EM_ARM;
     }
+#ifdef TSS
+    if(info->tss_boot_params.kernel_entry_ptr_addr) {
+        tss_log_qemu(TSS_LOG_INFO, "Doing TSS Memory boot\n");
+        /*
+           Loading and booting kernel is done by trial and error,
+           originally first as elf image and then others,
+           and booting is happy when it gets sensible values in
+              elf_entry
+              image_low_addr
+              image_high_addr
+              kernel_size
+              endianness
+           so machine type that allows memory boot
+           should provide sensible initial values.
 
+           They do not need to be correct at this point, just sensible.
+           They will be fixed later.
+        */
+
+        elf_entry = info->tss_boot_params.kernel_entry;
+        image_low_addr = info->tss_boot_params.image_low_addr;
+        image_high_addr = info->tss_boot_params.image_low_addr + info->tss_boot_params.kernel_size;
+        kernel_size = info->tss_boot_params.kernel_size;
+        info->endianness = info->tss_boot_params.endianness;
+    } else {
+#endif
     /* Assume that raw images are linux kernels, and ELF images are not.  */
     kernel_size = arm_load_elf(info, &elf_entry, &image_low_addr,
                                &image_high_addr, elf_machine, as);
+#ifdef TSS
+    }
+#endif
     if (kernel_size > 0 && have_dtb(info)) {
         /*
          * If there is still some room left at the base of RAM, try and put

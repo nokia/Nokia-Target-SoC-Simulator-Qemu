@@ -6,6 +6,7 @@
  * Author: Michael S. Tsirkin <mst@redhat.com>
  *
  *  Copyright (c) 2009, Red Hat Inc, Michael S. Tsirkin (mst@redhat.com)
+ *  Copyright (C) 2025 Nokia
  *
  * This work is licensed under the terms of the GNU GPL, version 2.  See
  * the COPYING file in the top-level directory.
@@ -27,6 +28,10 @@
 #include "trace.h"
 
 #include "hw/i386/kvm/xen_evtchn.h"
+
+#ifdef TSS  // Include TSS headers
+#include "tss-log.h"
+#endif
 
 /* MSI enable bit and maskall bit are in byte 1 in FLAGS register */
 #define MSIX_CONTROL_OFFSET (PCI_MSIX_FLAGS + 1)
@@ -357,9 +362,23 @@ int msix_init(struct PCIDevice *dev, unsigned short nentries,
     pci_set_word(config + PCI_MSIX_FLAGS, nentries - 1);
     dev->msix_entries_nr = nentries;
     dev->msix_function_masked = true;
+#ifdef TSS  // Apply TSS MSI-X offset
+    pci_set_long(config + PCI_MSIX_TABLE, (dev->tss_msix_offset + table_offset) | table_bar_nr);
+    pci_set_long(config + PCI_MSIX_PBA, (dev->tss_msix_offset + pba_offset) | pba_bar_nr);
 
+    if(pci_get_long(config + PCI_MSIX_TABLE) != ((dev->tss_msix_offset + table_offset) | table_bar_nr)) {
+        tss_log_qemu(TSS_LOG_ERROR, "MSI-X offset too large, max 32 bits: 0x%x\n", pci_get_long(config + PCI_MSIX_TABLE));
+        g_assert_not_reached();
+    }
+
+    if(pci_get_long(config + PCI_MSIX_PBA) != ((dev->tss_msix_offset + pba_offset) | table_bar_nr)) {
+        tss_log_qemu(TSS_LOG_ERROR, "MSI-X offset too large, max 32 bits: 0x%x\n", pci_get_long(config + PCI_MSIX_PBA));
+        g_assert_not_reached();
+    }
+#else
     pci_set_long(config + PCI_MSIX_TABLE, table_offset | table_bar_nr);
     pci_set_long(config + PCI_MSIX_PBA, pba_offset | pba_bar_nr);
+#endif
 
     /* Make flags bit writable. */
     dev->wmask[cap + MSIX_CONTROL_OFFSET] |= MSIX_ENABLE_MASK |

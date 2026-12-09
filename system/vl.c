@@ -2,6 +2,7 @@
  * QEMU System Emulator
  *
  * Copyright (c) 2003-2008 Fabrice Bellard
+ * Copyright (C) 2025 Nokia
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -134,6 +135,10 @@
 #include "sysemu/iothread.h"
 #include "qemu/guest-random.h"
 #include "qemu/keyval.h"
+
+#ifdef TSS
+#include "tss.h"
+#endif
 
 #define MAX_VIRTIO_CONSOLES 1
 
@@ -871,11 +876,20 @@ static MachineClass *find_default_machine(GSList *machines)
     return default_machineclass;
 }
 
+#ifdef TSS
+static void version(void)
+{
+    printf("Nokia TSS QEMU emulator version " QEMU_FULL_VERSION "\n"
+           "Git branch: " GIT_BRANCH "\n"
+           QEMU_COPYRIGHT "\n");
+}
+#else
 static void version(void)
 {
     printf("QEMU emulator version " QEMU_FULL_VERSION "\n"
            QEMU_COPYRIGHT "\n");
 }
+#endif
 
 static void help(int exitcode)
 {
@@ -2663,6 +2677,14 @@ static void qemu_create_cli_devices(void)
         assert(ret_data == NULL); /* error_fatal aborts */
         loc_pop(&opt->loc);
     }
+
+#ifdef TSS  // Connect TSS
+    // Assumption that all TSS-related initializations have been done at this point 
+    if (TssIsConnected() && (TssJoinSimulation() != S_OK)) {
+        exit(1);
+    }
+#endif
+    
     rom_reset_order_override();
 }
 

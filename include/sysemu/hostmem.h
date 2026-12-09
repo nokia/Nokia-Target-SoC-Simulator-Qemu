@@ -6,6 +6,8 @@
  * Authors:
  *   Igor Mammedov <imammedo@redhat.com>
  *
+ * Copyright (C) 2025 Nokia
+ *
  * This work is licensed under the terms of the GNU GPL, version 2 or later.
  * See the COPYING file in the top-level directory.
  */
@@ -41,6 +43,10 @@ OBJECT_DECLARE_TYPE(HostMemoryBackend, HostMemoryBackendClass,
 
 #define TYPE_MEMORY_BACKEND_MEMFD "memory-backend-memfd"
 
+#ifdef TSS  // TSS SHM backend type 
+#define TYPE_MEMORY_BACKEND_TSS_SHM "memory-backend-tss-shm"
+OBJECT_DECLARE_SIMPLE_TYPE(HostMemoryBackendTssShm, MEMORY_BACKEND_TSS_SHM)
+#endif
 
 /**
  * HostMemoryBackendClass:
@@ -84,6 +90,19 @@ struct HostMemoryBackend {
 
     MemoryRegion mr;
 };
+
+#ifdef TSS
+// For now defined here because access to members needed in virt-tss.c
+typedef struct HostMemoryBackendTssShm {
+    HostMemoryBackend parent_obj;
+    uint64_t map_address;   // Physical address to map to in QEMU
+    bool read_only;
+    bool uio_access;        // device tree entry for /dev/uioX access
+    int uio_group;          // the X in /dev/uioX
+    uint32_t phandle;
+    bool uio_device_created;
+} HostMemoryBackendTssShm;
+#endif
 
 bool host_memory_backend_mr_inited(HostMemoryBackend *backend);
 MemoryRegion *host_memory_backend_get_memory(HostMemoryBackend *backend);

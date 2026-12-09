@@ -2,6 +2,7 @@
  * QEMU Machine
  *
  * Copyright (C) 2014 Red Hat Inc
+ * Copyright (C) 2025 Nokia
  *
  * Authors:
  *   Marcel Apfelbaum <marcel.a@redhat.com>
@@ -35,6 +36,13 @@
 #include "hw/virtio/virtio-net.h"
 #include "hw/virtio/virtio-iommu.h"
 #include "audio/audio.h"
+
+#ifdef TSS  // Include TSS headers
+#include "tss-bridge-common.h"
+#include "tss-qemu-endpoint.h"
+
+TSSMachineSettings tss_machine_settings;
+#endif
 
 GlobalProperty hw_compat_9_1[] = {
     { TYPE_PCI_DEVICE, "x-pcie-ext-tag", "false" },
@@ -1020,6 +1028,94 @@ void machine_add_audiodev_property(MachineClass *mc)
                                           "Audiodev to use for default machine devices");
 }
 
+#ifdef TSS  // Setters for tss machine properties
+
+static void machine_set_tss_endpoints(Object *obj, Visitor *v,
+                                      const char *name, void *opaque,
+                                      Error **errp)
+{
+    Error *local_err = NULL;
+    char *value;
+    char *endpoint;
+    char *rest;
+
+    visit_type_str(v, name, &value, &local_err);
+
+    if (local_err) {
+        goto out;
+    }
+
+    rest = value;
+    // Endpoints are separated by semicolons
+    while((endpoint = strtok_r(rest, ";", &rest)) != NULL) {
+        tss_qemu_endpoint_create(endpoint);
+    }
+
+ out:
+    error_propagate(errp, local_err);
+}
+
+static void machine_set_tss_devmem_output(Object *obj, Visitor *v,
+                                          const char *name, void *opaque,
+                                          Error **errp)
+{
+    Error *local_err = NULL;
+    char *value;
+
+    visit_type_str(v, name, &value, &local_err);
+
+    if (local_err) {
+        goto out;
+    }
+
+    sprintf(tss_machine_settings.tss_devmem_output_file, "%s", value);
+
+ out:
+    error_propagate(errp, local_err);
+
+}
+
+static void machine_set_tss_irq_as(Object *obj, Visitor *v,
+                                 const char *name, void *opaque,
+                                 Error **errp)
+{
+    int64_t value;
+
+    if (!visit_type_int(v, name, &value, errp)) {
+        return;
+    }
+
+    tss_machine_settings.irq_as = value;
+}
+
+
+static void machine_set_tss_irq_autoclear(Object *obj, Visitor *v,
+                                 const char *name, void *opaque,
+                                 Error **errp)
+{
+    int64_t value;
+
+    if (!visit_type_int(v, name, &value, errp)) {
+        return;
+    }
+
+    tss_machine_settings.irq_autoclear = value;
+}
+
+static void machine_set_tss_boot_addr(Object *obj, Visitor *v,
+                                 const char *name, void *opaque,
+                                 Error **errp)
+{
+    int64_t value;
+
+    if (!visit_type_int(v, name, &value, errp)) {
+        return;
+    }
+    tss_machine_settings.tss_boot_addr = value;
+}
+
+#endif
+
 static bool create_default_memdev(MachineState *ms, const char *path,
                                   Error **errp)
 {
@@ -1183,6 +1279,27 @@ static void machine_class_init(ObjectClass *oc, void *data)
         NULL, NULL);
     object_class_property_set_description(oc, "memory",
         "Memory size configuration");
+#ifdef TSS  // Additional tss machine properties
+    object_class_property_add(oc, "tss-endpoints", "char",
+                                  NULL, machine_set_tss_endpoints, NULL, NULL);
+    object_class_property_set_description(oc, "tss-endpoints",
+                                          "Set TSS endpoint epbases separated by semicolons");
+    object_class_property_add(oc, "tss-devmem-output", "char", NULL,
+                              machine_set_tss_devmem_output, NULL, NULL);
+    object_class_property_set_description(oc, "tss-devmem-output",
+                                          "Set path to debug devmem output file");
+    object_class_property_add(oc, "tss-irq-as", "int",
+                              NULL, machine_set_tss_irq_as, NULL, NULL);
+    object_class_property_set_description(oc, "tss-irq-as",
+                                          "Set TSS IRQ address space");
+    object_class_property_add(oc, "tss-irq-autoclear", "int",
+                              NULL, machine_set_tss_irq_autoclear, NULL, NULL);
+    object_class_property_set_description(oc, "tss-irq-autoclear",
+                                          "Set TSS IRQ autoclear, timeout in ms, 0=disabled");
+    object_class_property_add(oc, "tss-boot-addr", "int",
+                              NULL, machine_set_tss_boot_addr, NULL, NULL);
+    object_class_property_set_description(oc, "tss-boot-addr", "Set TSS boot address");
+#endif
 }
 
 static void machine_class_base_init(ObjectClass *oc, void *data)

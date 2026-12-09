@@ -260,6 +260,12 @@ qtests_aarch64 = \
    'boot-serial-test',
    'migration-test']
 
+# TSS ++ If TSS is enabled, add the TSS qtests to the aarch64 qtests suite
+if have_tss
+  qtests_aarch64 += ['tss-bridge-test']
+endif
+# TSS --
+
 qtests_s390x = \
   qtests_filter + \
   ['boot-serial-test',

@@ -2,6 +2,7 @@
  * QEMU IRQ/GPIO common code.
  *
  * Copyright (c) 2007 CodeSourcery.
+ * Copyright (C) 2025 Nokia
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -26,10 +27,21 @@
 #include "hw/irq.h"
 #include "qom/object.h"
 
+#ifdef TSS  // Include TSS headers
+#include "tss-log.h"
+#include "tss-irq-be.h"
+#endif
+
 void qemu_set_irq(qemu_irq irq, int level)
 {
     if (!irq)
         return;
+
+#ifdef TSS  // TSS IRQ tracing
+    if ((irq->n >= TSS_IRQ_START) && (irq->n < TSS_IRQ_NUM + TSS_IRQ_START)) {
+        tss_trace_irq("%s %s IRQ %d level %d\n", __FILE__, __PRETTY_FUNCTION__, irq->n, level);
+    }
+#endif
 
     irq->handler(irq->opaque, irq->n, level);
 }

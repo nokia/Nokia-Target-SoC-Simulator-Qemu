@@ -4,6 +4,10 @@
 # This work is licensed under the terms of the GNU GPL, version 2 or later.
 # See the COPYING file in the top-level directory.
 
+# TSS ++
+# Patched to add memory-backend-tss-shm QOM type
+# TSS --
+
 { 'include': 'authz.json' }
 { 'include': 'block-core.json' }
 { 'include': 'common.json' }
@@ -740,6 +744,28 @@
   'if': 'CONFIG_POSIX' }
 
 ##
+# @MemoryBackendTssShmProperties:
+#
+# Properties for memory-backend-tss-shm objects.
+#
+# @qemu-address: Base address to map SHM in QEMU address space
+#
+# @read-only: Whether the memory is read-only (default: false)
+#
+# @uio-group: number for grouping tss-memories under one /dev/uioX device.
+#      If set tss_uio_driver compatible device tree entries are created for
+#      the tss-memories for the group.
+#      If omitted, only memory-entry is created.
+#
+# Since: 8.2
+##
+{ 'struct': 'MemoryBackendTssShmProperties',
+  'base': 'MemoryBackendProperties',
+  'data': { '*qemu-address': 'size',
+            '*read-only': 'bool',
+            '*uio-group': 'size' } }
+
+##
 # @MemoryBackendEpcProperties:
 #
 # Properties for memory-backend-epc objects.
@@ -1114,6 +1140,8 @@
     'memory-backend-file',
     { 'name': 'memory-backend-memfd',
       'if': 'CONFIG_LINUX' },
+    { 'name': 'memory-backend-tss-shm',
+      'if': 'CONFIG_LINUX' },
     'memory-backend-ram',
     { 'name': 'memory-backend-shm',
       'if': 'CONFIG_POSIX' },
@@ -1188,6 +1216,8 @@
                                       'if': 'CONFIG_LINUX' },
       'memory-backend-file':        'MemoryBackendFileProperties',
       'memory-backend-memfd':       { 'type': 'MemoryBackendMemfdProperties',
+                                      'if': 'CONFIG_LINUX' },
+      'memory-backend-tss-shm':     { 'type': 'MemoryBackendTssShmProperties',
                                       'if': 'CONFIG_LINUX' },
       'memory-backend-ram':         'MemoryBackendProperties',
       'memory-backend-shm':         { 'type': 'MemoryBackendShmProperties',

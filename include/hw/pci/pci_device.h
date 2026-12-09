@@ -1,3 +1,12 @@
+/*
+ * QEMU PCI device
+ *
+ * This header is part of QEMU and is licensed under the terms of the
+ * GNU GPL, version 2 or later. See the COPYING file in the top-level directory.
+ *
+ * Modifications Copyright (C) 2025 Nokia
+ */
+
 #ifndef QEMU_PCI_DEVICE_H
 #define QEMU_PCI_DEVICE_H
 
@@ -174,6 +183,14 @@ struct PCIDevice {
      * realizing the device.
      */
     uint32_t max_bounce_buffer_size;
+
+#ifdef TSS  // MSIX table offset
+    /*
+     * If MSIX table and MSIX PBA are not in first memory region of the BARx,
+     * the size of previous regions should be saved here before calling msix_init
+     */
+    uint64_t tss_msix_offset;
+#endif
 };
 
 static inline int pci_intx(PCIDevice *pci_dev)

@@ -1,6 +1,7 @@
 /*
  *
  * Copyright (c) 2015 Linaro Limited
+ * Copyright (C) 2025 Nokia
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms and conditions of the GNU General Public License,

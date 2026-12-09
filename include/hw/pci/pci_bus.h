@@ -1,3 +1,11 @@
+/*
+ * Copyright (C) QEMU Contributors 2010-2023
+ * Copyright (C) 2025 Nokia
+ *
+ * Licensed under the GNU General Public License v2.0 or later
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #ifndef QEMU_PCI_BUS_H
 #define QEMU_PCI_BUS_H
 

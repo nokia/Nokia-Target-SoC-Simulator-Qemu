@@ -2,6 +2,7 @@
  * Logging support
  *
  *  Copyright (c) 2003 Fabrice Bellard
+ *  Copyright (C) 2025 Nokia
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -503,6 +504,12 @@ const QEMULogItem qemu_log_items[] = {
       "open a separate log file per thread; filename must contain '%d'" },
     { CPU_LOG_TB_VPU, "vpu",
       "include VPU registers in the 'cpu' logging" },
+#ifdef TSS  // Add tss logging masks as options in the command line
+    { LOG_TSS, "tss", "general Nokia TSS QEMU logging" },
+    { LOG_TSS_ENDPOINT, "tss-endpoint", "Nokia TSS QEMU endpoint logging" },
+    { LOG_TSS_IRQ_BE, "tss-irq-be", "Nokia TSS QEMU IRQ backend logging" },
+    { TRACE_TSS_IRQ, "tss-irq-trace", "Nokia TSS QEMU IRQ trace events" },
+#endif
     { 0, NULL, NULL },
 };
 

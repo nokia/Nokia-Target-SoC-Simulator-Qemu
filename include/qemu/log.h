@@ -1,3 +1,11 @@
+/*
+ * Copyright (C) QEMU Contributors 2008-2024
+ * Copyright (C) 2025 Nokia
+ *
+ * Licensed under the GNU General Public License v2.0 or later
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
 #ifndef QEMU_LOG_H
 #define QEMU_LOG_H
 
@@ -38,6 +46,12 @@ bool qemu_log_separate(void);
 #define CPU_LOG_TB_VPU     (1 << 21)
 #define LOG_TB_OP_PLUGIN   (1 << 22)
 
+#ifdef TSS  // Add tss logging masks
+#define LOG_TSS               (1 << 27)
+#define LOG_TSS_ENDPOINT      (1 << 28)
+#define LOG_TSS_IRQ_BE        (1 << 29)
+#define TRACE_TSS_IRQ         (1 << 30)
+#endif
 /* Lock/unlock output. */
 
 FILE *qemu_log_trylock(void) G_GNUC_WARN_UNUSED_RESULT;

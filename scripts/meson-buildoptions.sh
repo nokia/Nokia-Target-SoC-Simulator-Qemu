@@ -578,6 +578,9 @@ _meson_option_parse() {
     --disable-xkbcommon) printf "%s" -Dxkbcommon=disabled ;;
     --enable-zstd) printf "%s" -Dzstd=enabled ;;
     --disable-zstd) printf "%s" -Dzstd=disabled ;;
+    --enable-tss) printf "%s" -Dtss=enabled ;;
+    --tss-min-version=*) quote_sh "-Dtss_min_version=$2" ;;
+    --tss-max-version=*) quote_sh "-Dtss_max_version=$2" ;;
     *) return 1 ;;
   esac
 }

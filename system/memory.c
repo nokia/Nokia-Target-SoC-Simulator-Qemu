@@ -2,6 +2,7 @@
  * Physical memory management
  *
  * Copyright 2011 Red Hat, Inc. and/or its affiliates
+ * Copyright (C) 2025 Nokia
  *
  * Authors:
  *  Avi Kivity <avi@redhat.com>
@@ -34,6 +35,10 @@
 #include "hw/boards.h"
 #include "migration/vmstate.h"
 #include "exec/address-spaces.h"
+
+#ifdef TSS  // Include TSS headers
+#include "tss-bridge.h"
+#endif
 
 //#define DEBUG_UNASSIGNED
 
@@ -495,6 +500,14 @@ static MemTxResult memory_region_write_accessor(MemoryRegion *mr,
                                       memory_region_name(mr));
     }
     mr->ops->write(mr->opaque, addr, tmp, size);
+
+#ifdef TSS   // Detact and raise TSS bus error
+    if (tss_bus_error_flag) {
+        tss_bus_error_flag = 0;
+        return MEMTX_DECODE_ERROR;
+    }
+#endif
+
     return MEMTX_OK;
 }
 
@@ -1490,6 +1503,14 @@ MemTxResult memory_region_dispatch_read(MemoryRegion *mr,
 
     r = memory_region_dispatch_read1(mr, addr, pval, size, attrs);
     adjust_endianness(mr, pval, op);
+
+#ifdef TSS  // Detect and raise TSS bus error
+    if (tss_bus_error_flag) {
+        tss_bus_error_flag = 0;
+        return MEMTX_DECODE_ERROR;
+    }
+#endif
+
     return r;
 }
 

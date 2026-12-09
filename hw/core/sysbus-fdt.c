@@ -2,10 +2,12 @@
  * ARM Platform Bus device tree generation helpers
  *
  * Copyright (c) 2014 Linaro Limited
+ * Copyright (C) 2025 Nokia
  *
  * Authors:
  *  Alex Graf <agraf@suse.de>
  *  Eric Auger <eric.auger@linaro.org>
+ *  Oskari Heinonen <oskari.heinonen@nokia.com>
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms and conditions of the GNU General Public License,
@@ -37,6 +39,12 @@
 #include "hw/vfio/vfio-amd-xgbe.h"
 #include "hw/display/ramfb.h"
 #include "hw/arm/fdt.h"
+
+#ifdef TSS  // Include TSS headers
+#include "tss-bridge.h"
+#include "tss-log.h"
+#include "tss-dtb-util.h"
+#endif
 
 /*
  * internal struct that contains the information to create dynamic
@@ -203,6 +211,99 @@ out:
 }
 
 /* Device Specific Code */
+
+#ifdef TSS  // Add fdt nodes of tss devices
+
+static void tss_add_props_to_fdt_node(void* fdt, const char* node_name, const DtbProps* props)
+{
+    if (!fdt || !node_name || !props)
+    {
+        tss_log_qemu(TSS_LOG_ERROR, "tss_add_props_to_fdt_node: Invalid parameters!");
+        return;
+    }
+
+    for (uint32_t i = 0; i < props->num_int_props; i++)
+    {
+        const DtbIntProp* int_prop = &props->int_props[i];
+        size_t sizeof_values = int_prop->num * sizeof(uint32_t);
+        uint32_t* values_in_be = g_memdup2(int_prop->values, sizeof_values);
+
+        for (uint32_t j = 0; j < int_prop->num; j++)
+        {
+            values_in_be[j] = cpu_to_be32(int_prop->values[j]);
+        }
+
+        qemu_fdt_setprop(fdt, node_name, int_prop->name,
+                         values_in_be, sizeof_values);
+    }
+
+    for (uint32_t i = 0; i < props->num_str_props; i++)
+    {
+        const DtbStrProp* str_props = &props->str_props[i];
+        size_t formatted_size = 0;
+        char* formatted_value =
+            format_str_values_for_dtb((const char**)str_props->values,
+                                      str_props->num, &formatted_size);
+        if (formatted_value)
+        {
+            qemu_fdt_setprop(fdt, node_name, str_props->name, formatted_value,
+                             formatted_size);
+            g_free(formatted_value);
+        }
+        else
+        {
+            tss_log_qemu(TSS_LOG_ERROR,
+                "tss_add_props_to_fdt_node: Failed to format property values for %s\n",
+                str_props->name
+            );
+        }
+    }
+}
+
+static int add_tss_bridge_node(SysBusDevice *sbdev, void *opaque)
+{
+    PlatformBusFDTData *data = opaque;
+    TSSBridgeState *s = TSS_BRIDGE(sbdev);
+    void *fdt = data->fdt;
+
+    tss_log_qemu(TSS_LOG_INFO, "%s\n", __func__);
+
+    if (!s->generate_dtb) {
+        tss_log_qemu(TSS_LOG_INFO, "Skipping DTB generation for %s\n", s->name);
+        return 0;
+    }
+
+    uint64_t mmio_base = s->mapaddr ? s->mapaddr : s->ioaddr;
+
+    char *nodename;
+    if (strlen(s->name) == 0) {
+        nodename = g_strdup_printf("/tss_bridge@%lx", mmio_base);
+        qemu_fdt_add_subnode(fdt, nodename);
+    }
+    else {
+        nodename = g_strdup_printf("/%s@%lx", s->name, mmio_base);
+        qemu_fdt_add_subnode(fdt, nodename);
+    }
+
+    qemu_fdt_setprop(fdt, nodename, "compatible", TSS_BRIDGE_DEFAULT_DTB_COMPAT, strlen(TSS_BRIDGE_DEFAULT_DTB_COMPAT) + 1);
+
+    uint32_t reg[4] = {
+        cpu_to_be32(mmio_base >> 32),         // High 32 bits of base address
+        cpu_to_be32(mmio_base & 0xFFFFFFFF),  // Low 32 bits of base address
+        cpu_to_be32(s->iosize >> 32),         // High 32 bits of size
+        cpu_to_be32(s->iosize & 0xFFFFFFFF)   // Low 32 bits of size
+    };
+
+    qemu_fdt_setprop(fdt, nodename, "reg", reg, sizeof(reg));
+
+    tss_add_props_to_fdt_node(fdt, (const char*)nodename, (const DtbProps*)&s->dtb_props);
+
+    g_free(nodename);
+
+    return 0;
+}
+#endif
+
 
 /**
  * add_calxeda_midway_xgmac_fdt_node
@@ -490,6 +591,9 @@ static const BindingEntry bindings[] = {
     TYPE_BINDING(TYPE_VFIO_CALXEDA_XGMAC, add_calxeda_midway_xgmac_fdt_node),
     TYPE_BINDING(TYPE_VFIO_AMD_XGBE, add_amd_xgbe_fdt_node),
     VFIO_PLATFORM_BINDING("amd,xgbe-seattle-v1a", add_amd_xgbe_fdt_node),
+#endif
+#ifdef TSS  // Add fdt binding for tss devices
+    TYPE_BINDING(TYPE_TSS_BRIDGE, add_tss_bridge_node),
 #endif
 #ifdef CONFIG_TPM
     TYPE_BINDING(TYPE_TPM_TIS_SYSBUS, add_tpm_tis_fdt_node),

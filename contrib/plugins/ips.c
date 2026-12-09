@@ -10,6 +10,7 @@
  * system time.
  *
  * Copyright (c) 2023 Linaro Ltd
+ * Copyright (C) 2025 Nokia
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -17,6 +18,10 @@
 #include <stdio.h>
 #include <glib.h>
 #include <qemu-plugin.h>
+
+#ifdef TSS
+#include <errno.h>
+#endif
 
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 

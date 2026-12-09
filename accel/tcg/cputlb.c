@@ -2,6 +2,7 @@
  *  Common CPU TLB handling
  *
  *  Copyright (c) 2003 Fabrice Bellard
+ *  Copyright (C) 2025 Nokia
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -47,6 +48,11 @@
 #endif
 #include "tcg/tcg-ldst.h"
 #include "tcg/oversized-guest.h"
+
+#ifdef TSS  // Include TSS headers
+#include "tss-bridge-common.h"
+#include "tss-bridge.h"
+#endif
 
 /* DEBUG defines, enable DEBUG_TLB_LOG to log to the CPU_LOG_MMU target */
 /* #define DEBUG_TLB */
@@ -2001,10 +2007,20 @@ static Int128 do_ld16_mmio_beN(CPUState *cpu, CPUTLBEntryFull *full,
     mr = section->mr;
 
     BQL_LOCK_GUARD();
+
+#ifdef TSS  // Handle 16-byte transaction
+    wide_tr_ctx.stage = FIRST_MEMORY_ACCESS;
+#endif
+
     a = int_ld_mmio_beN(cpu, full, ret_be, addr, size - 8, mmu_idx,
                         MMU_DATA_LOAD, ra, mr, mr_offset);
     b = int_ld_mmio_beN(cpu, full, ret_be, addr + size - 8, 8, mmu_idx,
                         MMU_DATA_LOAD, ra, mr, mr_offset + size - 8);
+
+#ifdef TSS  // Reset wide transaction context
+    wide_tr_ctx.stage = NOT_WIDE;
+#endif
+
     return int128_make128(b, a);
 }
 
@@ -2541,10 +2557,23 @@ static uint64_t do_st16_mmio_leN(CPUState *cpu, CPUTLBEntryFull *full,
     mr = section->mr;
 
     BQL_LOCK_GUARD();
+
+#ifdef TSS  // Handle 16-byte transaction
+    wide_tr_ctx.stage = FIRST_MEMORY_ACCESS;
+#endif
+
     int_st_mmio_leN(cpu, full, int128_getlo(val_le), addr, 8,
                     mmu_idx, ra, mr, mr_offset);
+
+#ifdef TSS  // Reset wide transaction context
+    uint64_t ret = int_st_mmio_leN(cpu, full, int128_gethi(val_le), addr + 8,
+                                   size - 8, mmu_idx, ra, mr, mr_offset + 8);
+    wide_tr_ctx.stage = NOT_WIDE;
+    return ret;
+#else
     return int_st_mmio_leN(cpu, full, int128_gethi(val_le), addr + 8,
                            size - 8, mmu_idx, ra, mr, mr_offset + 8);
+#endif
 }
 
 /*

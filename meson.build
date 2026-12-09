@@ -64,6 +64,33 @@ foreach target : target_dirs
 endforeach
 have_user = have_linux_user or have_bsd_user
 
+# TSS ++
+# TSSAPI dependency detection
+tss_opt = get_option('tss')
+tss_min_version = get_option('tss_min_version')
+tss_max_version = get_option('tss_max_version')
+
+# Build version constraint string
+tss_version_constraint = '>=' + tss_min_version
+if tss_max_version != ''
+  tss_version_constraint = ['>=' + tss_min_version, '<' + tss_max_version]
+endif
+
+if tss_opt.enabled()
+  tss_dep = dependency('tss', version: tss_version_constraint, modules: ['tss::tssapi'], method: 'cmake', cmake_package_version: tss_min_version, required: true)
+elif tss_opt.disabled()
+  tss_dep = disabler()
+else
+  tss_dep = dependency('tss', required: false)
+endif
+
+have_tss = tss_dep.found()
+
+if have_tss
+  add_project_dependencies(tss_dep, language: 'c')
+endif
+# TSS --
+
 ############
 # Programs #
 ############
@@ -340,6 +367,12 @@ qemu_common_flags = [
   '-fno-strict-aliasing', '-fno-common', '-fwrapv' ]
 qemu_cflags = []
 qemu_ldflags = []
+
+# TSS ++ Add TSS macro
+if have_tss
+  qemu_common_flags += '-DTSS'
+endif
+# TSS --
 
 if host_os == 'darwin'
   # Disable attempts to use ObjectiveC features in os/object.h since they
@@ -3607,6 +3640,11 @@ if have_system or have_user
     'target/sparc',
   ]
 endif
+# TSS ++
+if have_tss
+  trace_events_subdirs += [ 'tss-qemu-addons/src' ]
+endif
+# TSS --
 
 ###################
 # Collect sources #
@@ -3659,6 +3697,12 @@ if have_system
 else
   subdir('hw/core')
 endif
+
+# TSS ++ Add TSS sources
+if have_tss
+  subdir('tss-qemu-addons')
+endif
+# TSS --
 
 if enable_modules
   libmodulecommon = static_library('module-common', files('module-common.c') + genh, pic: true, c_args: '-DBUILD_DSO')

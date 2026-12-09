@@ -2,6 +2,16 @@
 QEMU README
 ===========
 
+.. note::
+   This repository is a fork of QEMU (based on the stable-9.2 series)
+   containing Nokia Target SoC Simulator-specific modifications. It is not
+   affiliated with the upstream QEMU project. **QEMU** is a trademark of
+   Fabrice Bellard; see ``LICENSE`` and ``docs/about/license.rst``.
+   For build and usage instructions for this fork,
+   see the ``README.md`` file in the repository root. The remainder of this
+   file is the stock QEMU README, kept for reference and to ease
+   merging from upstream.
+
 QEMU is a generic and open source machine & userspace emulator and
 virtualizer.
 

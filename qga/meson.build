@@ -196,7 +196,9 @@ if host_os != 'windows' and not get_option('fuzzing')
     endif
     i = i + 1
   endforeach
-  qga_ssh_test = executable('qga-ssh-test', srcs,
+  # TSS ++ disable this test due to glib incompatibility
+  if not have_tss
+    qga_ssh_test = executable('qga-ssh-test', srcs,
                             dependencies: [qemuutil],
                             c_args: ['-DQGA_BUILD_UNIT_TEST'])
 
@@ -204,4 +206,6 @@ if host_os != 'windows' and not get_option('fuzzing')
        qga_ssh_test,
        env: test_env,
        suite: ['unit', 'qga'])
+  endif
+  # TSS --
 endif

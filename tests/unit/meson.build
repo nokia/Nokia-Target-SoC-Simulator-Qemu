@@ -166,6 +166,13 @@ if have_ga and host_os == 'linux'
   test_deps += {'test-qga': qga}
 endif
 
+# TSS ++ Add TSS unit tests
+if have_tss
+  tests += {'test-tss-dtb-util': [meson.project_source_root() / 'tss-qemu-addons/src/tss-dtb-util.c']}
+  tests += {'test-tss-pci-util': [meson.project_source_root() / 'tss-qemu-addons/src/tss-pci-util.c']}
+endif
+# TSS --
+
 test_env = environment()
 test_env.set('G_TEST_SRCDIR', meson.current_source_dir())
 test_env.set('G_TEST_BUILDDIR', meson.current_build_dir())
